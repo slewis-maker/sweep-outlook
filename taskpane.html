@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep for Outlook</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+:root{
+  --bg:#faf9f6; --fg:#211f1c; --muted:#8a8478; --line:#e6e2d8;
+  --accent:#b05c2a; --accent-soft:#f6e7db;
+  --hot:#fdf3d7; --hot-line:#e0a93e;
+  --dirty:#fdeaea; --dirty-line:#d96b6b;
+  --tell:#efe3f5; --tell-line:#9a5fbf;
+  --card:#ffffff; --shadow:0 8px 30px rgba(30,25,15,.12);
+  --ok:#4a8f5c;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#191713; --fg:#eae6dd; --muted:#8f887a; --line:#33302a;
+    --accent:#d98b52; --accent-soft:#3a2a1e;
+    --hot:#3a3120; --hot-line:#c79a3d;
+    --dirty:#41221f; --dirty-line:#c96b62;
+    --tell:#32243c; --tell-line:#a678c6;
+    --card:#211f1a; --shadow:0 8px 30px rgba(0,0,0,.5);
+    --ok:#6dbb82;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:7px 14px}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* ---------- top bar ---------- */
+#topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+#brand{font-weight:700;letter-spacing:.02em}
+#brand small{font-weight:400;color:var(--muted);margin-left:8px}
+#stats{display:flex;align-items:center;gap:14px;margin-left:auto}
+#covwrap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+#covbar{width:130px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#covfill{height:100%;width:0%;background:var(--ok);transition:width .25s}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;cursor:pointer;user-select:none;border:1px solid}
+#chip-ai{background:#efe3f5;color:#7d3fa5;border-color:#c9a6de}
+#chip-mech{background:#fde5e0;color:#b0432f;border-color:#e8a89b}
+#chip-style{background:#e0eef8;color:#2d6f9e;border-color:#a5c9e4}
+.chip.off{opacity:.4;text-decoration:line-through}
+#toolbar{display:flex;gap:8px}
+
+/* ---------- landing ---------- */
+#landing{max-width:720px;margin:9vh auto 0;padding:0 24px;text-align:center}
+#landing h1{font-size:30px;margin:0 0 10px}
+#landing p.sub{color:var(--muted);margin:0 auto 34px;max-width:520px}
+#pastebox{border:2px dashed var(--line);border-radius:14px;padding:70px 30px;color:var(--muted);font-size:16px;outline:none;transition:border-color .15s,background .15s;background:var(--card)}
+#pastebox:focus{border-color:var(--accent);color:var(--fg)}
+#landing .demo{margin-top:22px}
+#landing .demo button{background:none;border:none;color:var(--accent);text-decoration:underline;padding:4px}
+#landing .layers{margin-top:56px;font-size:13px;color:var(--muted);line-height:1.7}
+
+/* ---------- editor ---------- */
+#editor{max-width:860px;margin:0 auto;padding:30px 24px 40vh}
+#doc{font-family:Georgia,"Times New Roman",serif;font-size:17px;line-height:1.7;background:#fff;color:#17140f;padding:46px 52px;border-radius:12px;box-shadow:var(--shadow)}
+#doc h1,#doc h2,#doc h3,#doc h4{line-height:1.3;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#doc a{color:#b05c2a}
+#doc p{margin:0 0 1.1em}
+#doc li{margin:0 0 .4em}
+
+/* sentence states */
+.s{border-radius:3px;padding:1px 1px;transition:background .18s,opacity .18s;border-bottom:2px dotted #d8d2c4;outline:none;cursor:pointer}
+.s:hover{background:#f8f3e4}
+.s.editing{opacity:.3}
+.s.reviewed{border-bottom-color:transparent}
+.s.long::after{content:attr(data-wc);font:600 10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#4a8ec2;vertical-align:super;margin-left:3px}
+body.off-style .s.long::after{content:none}
+.s.hot{background:#fdf3d7;box-shadow:0 0 0 2px #e0a93e;border-bottom-color:transparent}
+.s.dirty{background:#fdeaea;box-shadow:inset 0 -2px 0 #d96b6b;border-bottom-color:transparent}
+.s:focus{background:#fdf3d7}
+.s:empty{display:none}
+
+/* tells */
+mark.tell{color:inherit;border-radius:2px;padding:0 1px;cursor:pointer;border-bottom:2px solid}
+mark.tell[data-cat="ai"]{background:#efe3f5;border-color:#9a5fbf}
+mark.tell[data-cat="mech"]{background:#fde5e0;border-color:#d35f4d}
+mark.tell[data-cat="style"]{background:#e0eef8;border-color:#4a8ec2}
+mark.tell:hover{filter:brightness(.94)}
+body.off-ai mark.tell[data-cat="ai"],
+body.off-mech mark.tell[data-cat="mech"],
+body.off-style mark.tell[data-cat="style"]{background:transparent;border-color:transparent;pointer-events:none;cursor:text}
+
+/* ---------- hint bar ---------- */
+#hintbar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:flex;justify-content:center;gap:26px;padding:10px;background:var(--card);border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#hintbar b{color:var(--fg);font-weight:600}
+
+/* ---------- lens (floating sentence editor) ---------- */
+#lens{position:fixed;z-index:35;min-width:280px;max-width:660px;background:rgba(255,255,251,.86);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(60,50,30,.12);border-radius:14px;box-shadow:0 18px 50px rgba(30,25,15,.28);padding:18px 20px 12px;opacity:0;transform:scale(.965) translateY(5px);transition:opacity .18s ease,transform .18s ease}
+#lens.show{opacity:1;transform:none}
+#lensEd{font-family:Georgia,"Times New Roman",serif;font-size:17px;line-height:1.65;outline:none;min-height:1.65em;color:#17140f}
+#lensbar{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px}
+#lensbar .hint{margin-right:auto;font-size:12px;color:#8a8478}
+#lensbar button{font-size:12.5px;padding:5px 12px;border-radius:7px}
+
+/* ---------- popover ---------- */
+#popover{position:fixed;z-index:30;max-width:300px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;font-size:13.5px}
+#popover .tip{margin:0 0 10px;line-height:1.45}
+#popover .row{display:flex;gap:8px;flex-wrap:wrap}
+#popover button{font-size:12.5px;padding:5px 10px;border-radius:6px}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:40;background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-size:13.5px;box-shadow:var(--shadow);transition:opacity .25s;pointer-events:none}
+#toast.hide{opacity:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div id="brand">Sweep<small>every sentence, on purpose</small></div>
+  <div id="stats" hidden>
+    <span class="chip" id="chip-mech" title="Mechanics — slips spellcheck misses. Click to toggle.">Mech 0</span>
+    <span class="chip" id="chip-style" title="Style — passive voice, weakeners, wordiness. Click to toggle.">Style 0</span>
+    <span class="chip" id="chip-ai" title="AI tells — diction and constructions. Click to toggle.">AI 0</span>
+    <div id="covwrap"><div id="covbar"><div id="covfill"></div></div><span id="covpct">0%</span></div>
+  </div>
+  <div id="toolbar" hidden>
+    <button id="spellbtn" type="button" class="active" title="Native browser spellcheck on/off">Spell</button>
+    <button id="copybtn" type="button" class="primary">Copy clean</button>
+    <button id="resetbtn" type="button">Start over</button>
+  </div>
+</header>
+
+<main>
+  <section id="landing">
+    <h1>Paste your AI copy. Walk every sentence.</h1>
+    <p class="sub">Formatting stays locked — you can only touch the words. Sweep tracks which sentences you've actually reviewed, flags what spellcheck misses (repeated words, missing spaces, passive sludge, AI tells), and re-queues sentences your edits broke. Click any sentence to edit it in a floating box; Enter saves and carries you to the next.</p>
+    <div id="pastebox" contenteditable="true" spellcheck="false">Click here, then paste (⌘V / Ctrl+V)</div>
+    <div class="demo"><button id="demobtn" type="button">…or load demo copy</button></div>
+    <div class="layers">Edits at the paragraph · sentence · phrase layers.<br>Fonts, sizes, colors, highlights, bold, links, lists and headings survive the round trip.</div>
+  </section>
+
+  <section id="editor" hidden>
+    <div id="doc" contenteditable="false"></div>
+  </section>
+</main>
+
+<div id="lens" hidden>
+  <div id="lensEd" contenteditable="true"></div>
+  <div id="lensbar">
+    <span class="hint">Enter — save &amp; next · Shift+Enter — back · Esc — cancel</span>
+    <button id="lensCancel" type="button">Cancel</button>
+    <button id="lensSave" type="button" class="primary">Save</button>
+  </div>
+</div>
+
+<div id="popover" hidden></div>
+<div id="toast" class="hide"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const doc = $('#doc');
+
+const state = {
+  sent: new Map(),   // sid -> {el, reviewed, dirty, edited, depTimer}
+  order: [],         // sentence elements in document order
+  nextId: 1,
+  copyArmed: false,
+  spell: true
+};
+
+/* ================= sanitize ================= */
+const DROP = ['SCRIPT','STYLE','META','LINK','TITLE','IFRAME','OBJECT','EMBED','SVG','BUTTON','INPUT','TEXTAREA','SELECT','FORM','NOSCRIPT','VIDEO','AUDIO','CANVAS'];
+const KEEP = new Set(['P','H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','B','STRONG','I','EM','U','A','CODE','PRE','BR','HR','SUB','SUP','S','TABLE','THEAD','TBODY','TR','TD','TH','IMG','FIGURE','FIGCAPTION']);
+const BLOCKS = new Set(['P','H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','PRE','HR','TABLE','FIGURE','DIV','SECTION','ARTICLE']);
+
+const STYLE_KEEP = ['color','background-color','background','font-family','font-size','font-weight','font-style','text-decoration','text-decoration-line','text-align','vertical-align','line-height','text-indent','margin-left','list-style-type','letter-spacing','text-transform'];
+
+// resolve <style>-block CSS (Word expresses most formatting via classes) into inline
+// styles BEFORE classes get stripped — best-effort, capped, and never allowed to break a paste
+function inlineStyleSheets(container){
+  try{
+    const styles = [...container.querySelectorAll('style')].map(s => s.textContent).join('\n');
+    if(!styles.trim()) return;
+    let css = styles.replace(/\/\*[\s\S]*?\*\//g, '');
+    css = css.replace(/@[^{}]+\{[\s\S]*?\}\s*\}/g, '').replace(/@[^;{]+;/g, '');
+    const rules = [];
+    const re = /([^{}]+)\{([^{}]*)\}/g; let m;
+    while((m = re.exec(css))){
+      const decl = m[2].trim();
+      if(!decl) continue;
+      m[1].split(',').map(s => s.trim()).filter(Boolean).forEach(sel => {
+        if(!/^[a-zA-Z0-9 .#_\-\*]+$/.test(sel)) return; // simple selectors only
+        rules.push({ sel, decl, spec: sel.includes('.') ? 1 : 0 });
+      });
+      if(rules.length > 800) break;
+    }
+    if(!rules.length) return;
+    rules.sort((a,b) => a.spec - b.spec); // element rules first, class rules override them
+    const els = container.querySelectorAll('*');
+    if(els.length > 4000) return;
+    els.forEach(el => {
+      let acc = '';
+      rules.forEach(r => { try{ if(el.matches(r.sel)) acc += r.decl + ';'; }catch(e){} });
+      if(acc){
+        const own = (el.getAttribute('style') || '').trim();
+        el.setAttribute('style', acc + (own ? own : '')); // inline declarations come last, so they win
+      }
+    });
+  }catch(err){ /* resolution is a bonus, never a blocker */ }
+}
+
+function filterStyle(el){
+  const st = el.getAttribute('style');
+  if(!st) return false;
+  const kept = [];
+  st.split(';').forEach(d => {
+    const i = d.indexOf(':'); if(i < 0) return;
+    const prop = d.slice(0,i).trim().toLowerCase();
+    const val = d.slice(i+1).trim();
+    if(!STYLE_KEEP.includes(prop)) return;
+    if(/expression|url\s*\(|javascript|import/i.test(val)) return;
+    kept.push(prop + ':' + val);
+  });
+  if(kept.length) el.setAttribute('style', kept.join(';'));
+  else el.removeAttribute('style');
+  return kept.length > 0;
+}
+
+function sanitize(root){
+  DROP.forEach(t => root.querySelectorAll(t).forEach(e => e.remove()));
+  const all = [...root.querySelectorAll('*')];
+  for(let i = all.length-1; i >= 0; i--){
+    const el = all[i];
+    if(!root.contains(el)) continue;
+    const t = el.tagName;
+    if(t === 'SPAN' || t === 'FONT'){
+      if(t === 'FONT' && el.getAttribute('color')) el.style.color = el.getAttribute('color');
+      if(filterStyle(el)){
+        [...el.attributes].forEach(a => { if(a.name !== 'style') el.removeAttribute(a.name); });
+      } else {
+        el.replaceWith(...el.childNodes);
+      }
+      continue;
+    }
+    if(t === 'DIV' || t === 'SECTION' || t === 'ARTICLE'){
+      if(!el.querySelector('p,div,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,table,pre,section,article')){
+        const p = document.createElement('p');
+        const st = el.getAttribute('style'); if(st) p.setAttribute('style', st);
+        filterStyle(p);
+        p.append(...el.childNodes); el.replaceWith(p);
+      } else { el.replaceWith(...el.childNodes); }
+      continue;
+    }
+    if(!KEEP.has(t)){ el.replaceWith(...el.childNodes); continue; }
+    filterStyle(el);
+    [...el.attributes].forEach(a => {
+      const nm = a.name;
+      const ok = nm === 'style'
+        || (t==='A' && nm==='href')
+        || (t==='IMG' && (nm==='src'||nm==='alt'))
+        || (t==='OL' && (nm==='start'||nm==='type'))
+        || ((t==='TD'||t==='TH') && (nm==='colspan'||nm==='rowspan'));
+      if(!ok) el.removeAttribute(nm);
+    });
+  }
+  wrapLoose(root);
+  root.querySelectorAll('blockquote').forEach(wrapLoose);
+  root.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,blockquote').forEach(b => {
+    if(!b.textContent.trim() && !b.querySelector('img')) b.remove();
+  });
+}
+
+function wrapLoose(root){
+  let p = null;
+  [...root.childNodes].forEach(n => {
+    const isBlock = n.nodeType===1 && BLOCKS.has(n.tagName);
+    if(isBlock){ p = null; return; }
+    if(n.nodeType===3 && !n.nodeValue.trim()){ n.remove(); return; }
+    if(!p){ p = document.createElement('p'); root.insertBefore(p, n); }
+    p.appendChild(n);
+  });
+}
+
+/* ================= sentence segmentation ================= */
+function sentenceBounds(text){
+  const out = []; let start = 0; let m;
+  const re = /([.!?…]["'”’)\]]*)(\s+)/g;
+  const abbr = /(?:\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|approx|dept|fig|inc|ltd|co|corp|al|no)|\be\.g|\bi\.e|\bu\.s|\bu\.k|\b[a-z])\.$/i;
+  while((m = re.exec(text))){
+    const puncEnd = m.index + m[1].length;
+    const head = text.slice(start, puncEnd);
+    if(abbr.test(head)) continue;
+    out.push([start, puncEnd]);
+    start = m.index + m[0].length;
+  }
+  if(text.slice(start).trim()) out.push([start, text.length]);
+  return out;
+}
+
+function locate(nodes, off, isEnd){
+  let cand = nodes[0].n, candStart = 0;
+  for(const rec of nodes){
+    if(rec.start < off || (rec.start === off && !isEnd)){ cand = rec.n; candStart = rec.start; }
+    else break;
+  }
+  return { n: cand, off: Math.min(off - candStart, cand.nodeValue.length) };
+}
+
+const SEG_SELECTOR = 'p,li,h1,h2,h3,h4,h5,h6,figcaption,td,th,pre';
+
+function segmentBlock(block){
+  // only claim text whose nearest segmentable ancestor is THIS block —
+  // prevents double-wrapping when blocks nest (li > p, td > p, etc.)
+  const tw = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, { acceptNode(node){
+    const pe = node.parentElement;
+    if(pe){
+      if(pe.closest('.s')) return NodeFilter.FILTER_REJECT;
+      if(pe.closest(SEG_SELECTOR) !== block) return NodeFilter.FILTER_REJECT;
+    }
+    return NodeFilter.FILTER_ACCEPT;
+  }});
+  const nodes = []; let text = ''; let n;
+  while((n = tw.nextNode())){ nodes.push({ n, start: text.length }); text += n.nodeValue; }
+  if(!text.trim()) return;
+  let bounds = sentenceBounds(text)
+    .map(([s,e]) => { while(s < e && /\s/.test(text[s])) s++; while(e > s && /\s/.test(text[e-1])) e--; return [s,e]; })
+    .filter(([s,e]) => e > s);
+  for(let i = bounds.length-1; i >= 0; i--){
+    const [s,e] = bounds[i];
+    try{
+      const A = locate(nodes, s, false), B = locate(nodes, e, true);
+      const r = document.createRange();
+      r.setStart(A.n, A.off); r.setEnd(B.n, B.off);
+      const span = document.createElement('span');
+      span.className = 's';
+      span.dataset.sid = String(state.nextId + i);
+      span.appendChild(r.extractContents());
+      r.insertNode(span);
+    }catch(err){ /* skip unsplittable range */ }
+  }
+  state.nextId += bounds.length;
+}
+
+// safety net: any visible text that segmentation missed still becomes an editable unit
+function sweepOrphans(root){
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const orphans = []; let n;
+  while((n = tw.nextNode())){
+    if(n.nodeValue.trim() && !(n.parentElement && n.parentElement.closest('.s'))) orphans.push(n);
+  }
+  orphans.forEach(node => {
+    const span = document.createElement('span');
+    span.className = 's';
+    span.dataset.sid = String(state.nextId++);
+    node.replaceWith(span);
+    span.appendChild(node);
+  });
+}
+
+/* ================= tell lexicon ================= */
+const TELLS = [
+  // canonical diction
+  { re:/\bdelv(?:e|es|ed|ing)\b/gi, tip:'“Delve” — the canonical AI tell.', fix:'dig' },
+  { re:/\bleverage\b/gi, tip:'Corporate filler. “Use” almost always works.', fix:'use' },
+  { re:/\bleveraging\b/gi, tip:'Corporate filler. “Using” almost always works.', fix:'using' },
+  { re:/\bleverages\b/gi, tip:'Corporate filler. “Uses” almost always works.', fix:'uses' },
+  { re:/\butilize\b/gi, tip:'Nobody says this out loud.', fix:'use' },
+  { re:/\butilizing\b/gi, tip:'Nobody says this out loud.', fix:'using' },
+  { re:/\butilizes\b/gi, tip:'Nobody says this out loud.', fix:'uses' },
+  { re:/\brobust\b/gi, tip:'AI\'s favorite adjective. What does it actually mean here?' },
+  { re:/\bseamless(?:ly)?\b/gi, tip:'“Seamless” — marketing wallpaper. Cut or be specific.' },
+  { re:/\bpivotal\b/gi, tip:'Usually inflates. “Important” or nothing.' },
+  { re:/\bcrucial\b/gi, tip:'Often filler emphasis. Does the sentence survive without it?' },
+  { re:/\bholistic\b/gi, tip:'Vague by design. Say what it covers instead.' },
+  { re:/\bsynergy|synergies\b/gi, tip:'Parody-grade corporate speak.' },
+  { re:/\bstreamlin(?:e|es|ed|ing)\b/gi, tip:'“Streamline” — say what actually gets faster or simpler.' },
+  { re:/\bharness(?:ing|es)?\b/gi, tip:'You harness horses. Probably “use.”', fix:'use' },
+  { re:/\bfoster(?:ing|s)?\b/gi, tip:'“Foster” — AI reaches for this constantly. “Build” or “create.”' },
+  { re:/\belevate(?:s|d)?\b/gi, tip:'“Elevate” — what specifically improves?' },
+  { re:/\btapestry\b/gi, tip:'“Tapestry” — peak AI purple prose.' },
+  { re:/\brealm of\b/gi, tip:'“The realm of” — cut it and start at the noun.' },
+  { re:/\bunderscore(?:s|d)?\b/gi, tip:'“Underscores” — AI\'s favorite verb for “shows.”', fix:'shows' },
+  { re:/\btransformative\b/gi, tip:'Big claim, zero content. What changes, for whom?' },
+  { re:/\brevolutioniz(?:e|es|ed|ing)\b/gi, tip:'Almost nothing revolutionizes anything.' },
+  { re:/\bgame[- ]chang(?:er|ing)\b/gi, tip:'Cliché. Name the actual change.' },
+  { re:/\bcutting[- ]edge\b/gi, tip:'Cliché. What is new about it, concretely?' },
+  { re:/\bstate[- ]of[- ]the[- ]art\b/gi, tip:'Cliché. Compared to what?' },
+  { re:/\bbest[- ]in[- ]class\b/gi, tip:'Says nothing. Which class? Measured how?' },
+  { re:/\bever[- ]evolving\b/gi, tip:'“Ever-evolving” — pure filler.' },
+  { re:/\bfast[- ]paced\b/gi, tip:'“Fast-paced world/environment” — the emptiest setup in copywriting.' },
+  { re:/\bdeep dive\b/gi, tip:'“Deep dive” — fine in speech, tired in copy.' },
+  { re:/\bdive into\b/gi, tip:'“Dive into” — AI\'s default opener.', fix:'look at' },
+  { re:/\bembark(?:ing|s|ed)? on\b/gi, tip:'“Embark on” — nobody embarks. “Start.”', fix:'start' },
+  { re:/\bunlock(?:ing|s)? (?:the )?(?:power|potential|value)\b/gi, tip:'“Unlock the potential” — the emptiest promise in the genre.' },
+  // phrases
+  { re:/\bit(?:'|’)?s (?:important|worth) (?:to note|noting)(?: that)?\b/gi, tip:'Throat-clearing. Delete and just say the thing.', fix:'' },
+  { re:/\bit is (?:important|worth) (?:to note|noting)(?: that)?\b/gi, tip:'Throat-clearing. Delete and just say the thing.', fix:'' },
+  { re:/\bin today(?:'|’)?s (?:digital age|fast-paced world|world|landscape|market|economy)\b/gi, tip:'“In today\'s…” — the classic AI cold open. Cut the whole clause.', fix:'' },
+  { re:/\bat the end of the day\b/gi, tip:'Filler idiom.', fix:'ultimately' },
+  { re:/\ba testament to\b/gi, tip:'“A testament to” — AI loves this. “Shows” or “proves.”' },
+  { re:/\bplays a (?:crucial|vital|pivotal|key) role in\b/gi, tip:'Inflated. Usually just “matters to” or “drives.”' },
+  { re:/\bwhen it comes to\b/gi, tip:'Wind-up phrase. Start at the subject.', fix:'for' },
+  { re:/\bin the world of\b/gi, tip:'“In the world of” — cut and start at the noun.', fix:'in' },
+  { re:/\bin an era (?:of|where)\b/gi, tip:'Era-framing — AI boilerplate opener.' },
+  { re:/\blook no further\b/gi, tip:'Pure ad-copy cliché.' },
+  { re:/\bneedless to say\b/gi, tip:'Then don\'t say it — or cut the phrase.', fix:'' },
+  { re:/\bfirst and foremost\b/gi, tip:'“First” does the job.', fix:'first' },
+  { re:/\blast but not least\b/gi, tip:'Cliché.', fix:'finally' },
+  { re:/\bwhether you(?:'|’)?re a\b/gi, tip:'“Whether you\'re a X or a Y” — AI\'s fake-inclusive framing.' },
+  { re:/\bnot (?:only|just)\b[^.!?\n]{2,80}?\bbut(?: also)?\b/gi, tip:'“Not just X but Y” — AI leans on this construction hard. Pick one.' },
+  // hedges
+  { re:/\barguably\b/gi, tip:'Hedge. Commit or cut.', fix:'' },
+  { re:/\bgenerally speaking\b/gi, tip:'Hedge. Commit or cut.', fix:'' },
+  { re:/\bin many ways\b/gi, tip:'Hedge that says nothing. Which ways?', fix:'' },
+  { re:/\bto some extent\b/gi, tip:'Hedge. Quantify or cut.', fix:'' },
+  { re:/\bmore often than not\b/gi, tip:'Hedge.', fix:'usually' },
+  // punctuation & rhythm
+  { re:/\s*—\s*/g, tip:'Em-dash — AI overuses these. A comma or period usually reads better.', fix:', ' },
+  { re:/\b[\w'’-]+(?:\s+[\w'’-]+){0,3},\s+[\w'’-]+(?:\s+[\w'’-]+){0,3},\s+and\s+[\w'’-]+/gi, tip:'Rule of three — AI\'s default rhythm. Does it really need all three?' }
+];
+
+// pack assignment: everything above is the AI pack, except hedges, which are style
+TELLS.forEach(r => { r.cat = 'ai'; });
+['arguably','generally speaking','in many ways','to some extent','more often than not'].forEach(h => {
+  TELLS.forEach(r => { if(r.re.source.replace(/\\b/g,'').includes(h)) r.cat = 'style'; });
+});
+
+const MECH_STYLE = [
+  // mechanics — the slips both spellcheck and human review miss
+  { cat:'mech', re:/\b([A-Za-z]+)[  ]+\1\b/gi, tip:'Repeated word — occasionally legit (“had had”), usually a slip.', fixFn:m => m[1] },
+  { cat:'mech', re:/[  ]{2,}/g, tip:'Double space.', fix:' ' },
+  { cat:'mech', re:/[a-z][,;][a-zA-Z]/g, tip:'Missing space after punctuation.', fixFn:m => m[0].slice(0,2) + ' ' + m[0].slice(2) },
+  { cat:'mech', re:/[  ]+([,.;:!?])/g, tip:'Space before punctuation.', fixFn:m => m[1] },
+  { cat:'mech', find(text){
+      const out = []; const stack = [];
+      for(let i = 0; i < text.length; i++){
+        if(text[i] === '(') stack.push(i);
+        else if(text[i] === ')'){ if(stack.length) stack.pop(); else out.push({ i, len:1, tip:'Unmatched closing parenthesis.', fix:'' }); }
+      }
+      stack.forEach(i => out.push({ i, len:1, tip:'Unmatched opening parenthesis.', fix:'' }));
+      let q = 0; for(const c of text) if(c === '"') q++;
+      if(q % 2){ const i = text.lastIndexOf('"'); out.push({ i, len:1, tip:'Odd number of straight quotes — one may be unmatched.', fix:'' }); }
+      return out;
+  }},
+  // style — reads worse than a typo
+  { cat:'style', re:/\b(?:am|is|are|was|were|been|being|be)[  ]+(\w+(?:ed|wn|en))\b/gi, tip:'Possibly passive voice — who does the action?' },
+  { cat:'style', re:/\b(?:very|really|quite|actually|basically|literally|simply|extremely|incredibly|truly)\b/gi, tip:'Weakener — the sentence is usually stronger without it.', fix:'' },
+  { cat:'style', re:/\bthere (?:is|are|was|were)\b/gi, tip:'Expletive opener — try starting with the real subject.' },
+  { cat:'style', re:/\bin order to\b/gi, tip:'“In order to” — “to” does the job.', fix:'to' },
+  { cat:'style', re:/\bdue to the fact that\b/gi, tip:'Five words for “because.”', fix:'because' },
+  { cat:'style', re:/\bthe fact that\b/gi, tip:'“The fact that” — usually compressible.', fix:'that' }
+];
+
+const RULES = TELLS.concat(MECH_STYLE);
+
+function applyTells(scope){
+  scope.querySelectorAll('.s').forEach(applyTellsIn);
+}
+
+function applyTellsIn(s){
+  // flatten the sentence's text across formatting boundaries, scan once, map back
+  const nodes = []; let text = '';
+  const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  let n;
+  while((n = tw.nextNode())){
+    if(n.parentElement && n.parentElement.closest('mark.tell')) continue;
+    nodes.push({ n, start: text.length, len0: n.nodeValue.length });
+    text += n.nodeValue;
+  }
+  if(!text.trim()) return;
+  const matches = [];
+  RULES.forEach(rule => {
+    if(rule.re){
+      rule.re.lastIndex = 0; let m;
+      while((m = rule.re.exec(text))){
+        if(m[0].length === 0){ rule.re.lastIndex++; continue; }
+        matches.push({ i:m.index, len:m[0].length, tip:rule.tip, cat:rule.cat, fix: rule.fixFn ? rule.fixFn(m) : rule.fix });
+      }
+    } else if(rule.find){
+      rule.find(text).forEach(f => matches.push({ cat:rule.cat, ...f }));
+    }
+  });
+  if(s.closest('p,blockquote')){
+    const m = text.match(/^([a-z][\w'’-]*)/);
+    if(m) matches.push({ i:0, len:m[1].length, cat:'mech', tip:'Sentence starts lowercase.', fix:m[1][0].toUpperCase() + m[1].slice(1) });
+  }
+  // prefer longer matches, drop overlaps, wrap right-to-left
+  matches.sort((a,b) => b.len - a.len);
+  const kept = [];
+  matches.forEach(m => { if(m.len > 0 && !kept.some(k => m.i < k.i + k.len && k.i < m.i + m.len)) kept.push(m); });
+  kept.sort((a,b) => b.i - a.i);
+  kept.forEach(({i, len, tip, cat, fix}) => {
+    let target = null;
+    for(const r of nodes){ if(r.start <= i) target = r; else break; }
+    if(!target || i + len > target.start + target.len0) return; // spans formatting boundary — detect-only
+    const local = i - target.start;
+    target.n.splitText(local + len);
+    const seg = target.n.splitText(local);
+    const mark = document.createElement('mark');
+    mark.className = 'tell';
+    mark.dataset.cat = cat;
+    mark.dataset.tip = tip;
+    if(fix !== undefined) mark.dataset.fix = fix;
+    seg.replaceWith(mark);
+    mark.appendChild(seg);
+  });
+}
+
+/* ================= state helpers ================= */
+const rec = el => state.sent.get(el.dataset.sid);
+
+function initSentences(){
+  state.order = [...doc.querySelectorAll('.s')];
+  state.order.forEach(el => {
+    state.sent.set(el.dataset.sid, { el, reviewed:false, dirty:false, edited:false, depTimer:null });
+  });
+}
+
+function render(){
+  state.order.forEach(el => {
+    const r = rec(el); if(!r) return;
+    el.classList.toggle('reviewed', r.reviewed && !r.dirty);
+    el.classList.toggle('dirty', r.dirty);
+    const wc = el.textContent.trim().split(/\s+/).filter(Boolean).length;
+    el.classList.toggle('long', wc > 35);
+    if(wc > 35) el.dataset.wc = wc + 'w'; else delete el.dataset.wc;
+  });
+  updateBar();
+}
+
+function updateBar(){
+  const total = state.order.length || 1;
+  const done = state.order.filter(el => { const r = rec(el); return r && r.reviewed && !r.dirty; }).length;
+  const pct = Math.round(done / total * 100);
+  $('#covfill').style.width = pct + '%';
+  $('#covpct').textContent = pct + '%';
+  const names = { ai:'AI', mech:'Mech', style:'Style' };
+  ['ai','mech','style'].forEach(c => {
+    const n = doc.querySelectorAll('mark.tell[data-cat="' + c + '"]').length;
+    const chip = $('#chip-' + c);
+    chip.textContent = names[c] + ' ' + n;
+    chip.classList.toggle('off', document.body.classList.contains('off-' + c));
+  });
+}
+
+/* ================= dependency detection ================= */
+const DEP = /^(However|But|Yet|Still|Instead|Therefore|Thus|Hence|Consequently|Moreover|Furthermore|Additionally|Meanwhile|Similarly|Likewise|In (?:addition|contrast|other words|short|fact)|On the other hand|As a result|That said|Even so|For (?:example|instance)|This|That|These|Those|It|They|Such|He|She)\b/;
+
+function depCheck(el){
+  const idx = state.order.indexOf(el);
+  const next = state.order[idx + 1];
+  if(!next) return;
+  const r = rec(next);
+  if(!r || r.dirty) return;
+  if(DEP.test(next.textContent.trim()) && r.reviewed){
+    r.dirty = true; r.reviewed = false;
+    render();
+    toast('Next sentence re-queued — it leans on the one you changed');
+  }
+}
+
+function removeSentence(s){
+  const r = rec(s);
+  if(r) state.sent.delete(s.dataset.sid);
+  state.order = state.order.filter(x => x !== s);
+  s.remove();
+  render();
+}
+
+/* ================= lens: click a sentence, edit in a floating box ================= */
+const lensEl = $('#lens'), lensEd = $('#lensEd');
+let lensS = null, lensOrig = '';
+
+function queueEls(){
+  return state.order.filter(el => { const r = rec(el); return r && (!r.reviewed || r.dirty); });
+}
+
+function openLens(s){
+  if(lensS === s) return;
+  if(lensS) commitLens();
+  hidePopover();
+  state.order = [...doc.querySelectorAll('.s')].filter(el => state.sent.has(el.dataset.sid));
+  lensS = s; lensOrig = s.innerHTML;
+  lensEd.innerHTML = '';
+  [...s.childNodes].forEach(n => lensEd.appendChild(n.cloneNode(true)));
+  lensEd.spellcheck = state.spell;
+  s.classList.add('editing');
+  s.scrollIntoView({ block:'center' });
+  lensEl.hidden = false;
+  positionLens(s);
+  requestAnimationFrame(() => lensEl.classList.add('show'));
+  lensEd.focus();
+  const sel = getSelection(), r = document.createRange();
+  r.selectNodeContents(lensEd); r.collapse(false);
+  sel.removeAllRanges(); sel.addRange(r);
+  updateBar();
+}
+
+function positionLens(s){
+  const rect = s.getBoundingClientRect();
+  const w = Math.min(660, Math.max(340, rect.width + 80), window.innerWidth - 32);
+  lensEl.style.width = w + 'px';
+  const x = Math.max(16, Math.min(rect.left, window.innerWidth - w - 16));
+  lensEl.style.left = x + 'px';
+  const h = lensEl.offsetHeight || 120;
+  let y = rect.bottom + 10;
+  if(y + h > window.innerHeight - 16) y = Math.max(16, rect.top - h - 10);
+  lensEl.style.top = y + 'px';
+}
+
+function commitLens(){
+  if(!lensS) return;
+  const s = lensS;
+  if(lensEd.innerHTML !== lensOrig){
+    s.innerHTML = '';
+    [...lensEd.childNodes].forEach(n => s.appendChild(n));
+    s.querySelectorAll('mark.tell').forEach(m => m.replaceWith(...m.childNodes));
+    s.normalize();
+    applyTellsIn(s);
+    const r = rec(s);
+    if(r) r.edited = true;
+    depCheck(s);
+  }
+  finishLens(s);
+  if(!s.textContent.trim()) removeSentence(s);
+}
+
+function cancelLens(){
+  if(!lensS) return;
+  finishLens(lensS);
+}
+
+function finishLens(s){
+  s.classList.remove('editing');
+  const r = rec(s);
+  if(r){ r.reviewed = true; r.dirty = false; }
+  lensS = null;
+  lensEl.classList.remove('show');
+  setTimeout(() => { if(!lensS) lensEl.hidden = true; }, 180);
+  render();
+}
+
+function lensNext(dir){
+  const s = lensS;
+  if(!s) return;
+  commitLens();
+  const idx = state.order.indexOf(s);
+  let target = null;
+  if(dir < 0){
+    target = state.order[idx - 1] || null;
+    if(target){ const r = rec(target); if(r) r.reviewed = false; }
+  } else {
+    const q = queueEls();
+    target = q.find(el => state.order.indexOf(el) > idx) || q[0] || null;
+  }
+  if(target) openLens(target);
+  else toast('Every sentence reviewed ✓ — ready to copy');
+}
+
+$('#lensSave').addEventListener('click', () => commitLens());
+$('#lensCancel').addEventListener('click', cancelLens);
+
+lensEd.addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); lensNext(e.shiftKey ? -1 : 1); }
+  else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); cancelLens(); }
+  else if((e.metaKey || e.ctrlKey) && ['b','i','u'].includes((e.key || '').toLowerCase())) e.preventDefault();
+});
+
+lensEd.addEventListener('paste', e => {
+  e.preventDefault();
+  const t = e.clipboardData.getData('text/plain');
+  document.execCommand('insertText', false, t.replace(/\s+/g, ' '));
+});
+
+lensEd.addEventListener('click', e => {
+  const m = e.target.closest && e.target.closest('mark.tell');
+  if(m){ e.preventDefault(); e.stopPropagation(); showPopover(m); }
+});
+
+document.addEventListener('mousedown', e => {
+  if(lensS && !e.target.closest('#lens') && !e.target.closest('#popover')) commitLens();
+}, true);
+
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && lensS) cancelLens();
+});
+
+/* ================= tell popover ================= */
+const pop = $('#popover');
+let popMark = null;
+
+doc.addEventListener('click', e => {
+  const m = e.target.closest && e.target.closest('mark.tell');
+  if(m){ e.preventDefault(); showPopover(m); return; }
+  hidePopover();
+  const s = e.target.closest && e.target.closest('.s');
+  if(s) openLens(s);
+});
+
+function showPopover(mark){
+  popMark = mark;
+  pop.innerHTML = '';
+  const tip = document.createElement('p');
+  tip.className = 'tip';
+  tip.textContent = mark.dataset.tip || 'Flagged phrase.';
+  pop.appendChild(tip);
+  const row = document.createElement('div');
+  row.className = 'row';
+  const fix = mark.dataset.fix;
+  if(fix !== undefined && fix !== ''){
+    row.appendChild(mkBtn('Replace with “' + fix.trim() + '”', () => resolveTell('fix')));
+  }
+  row.appendChild(mkBtn(fix === '' ? 'Delete phrase' : 'Delete', () => resolveTell('delete')));
+  row.appendChild(mkBtn('Keep it', () => resolveTell('keep')));
+  pop.appendChild(row);
+  pop.hidden = false;
+  const r = mark.getBoundingClientRect();
+  const pw = Math.min(300, window.innerWidth - 24);
+  let x = Math.max(12, Math.min(r.left, window.innerWidth - pw - 12));
+  let y = r.bottom + 8;
+  if(y + 120 > window.innerHeight) y = r.top - 8 - 110;
+  pop.style.left = x + 'px';
+  pop.style.top = Math.max(8, y) + 'px';
+}
+
+function mkBtn(label, fn){
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label;
+  b.addEventListener('click', ev => { ev.stopPropagation(); fn(); });
+  return b;
+}
+
+function resolveTell(action){
+  if(!popMark){ hidePopover(); return; }
+  const mark = popMark;
+  const sEl = mark.closest('.s');
+  if(action === 'keep'){
+    mark.replaceWith(...mark.childNodes);
+  } else if(action === 'fix'){
+    mark.replaceWith(document.createTextNode(mark.dataset.fix));
+  } else { // delete
+    mark.remove();
+  }
+  if(sEl){
+    cleanupSpaces(sEl);
+    const r = rec(sEl);
+    if(r){ r.edited = true; r.reviewed = true; r.dirty = false; clearTimeout(r.depTimer); r.depTimer = setTimeout(() => depCheck(sEl), 400); }
+    if(!sEl.textContent.trim()) removeSentence(sEl);
+  }
+  hidePopover();
+  render();
+}
+
+function cleanupSpaces(el){
+  const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let n;
+  while((n = tw.nextNode())){
+    n.nodeValue = n.nodeValue
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .replace(/,\s*,/g, ',');
+  }
+  el.normalize();
+  const first = el.firstChild;
+  if(first && first.nodeType === 3) first.nodeValue = first.nodeValue.replace(/^[\s,;:]+/, '');
+}
+
+function hidePopover(){ pop.hidden = true; popMark = null; }
+window.addEventListener('scroll', hidePopover, true);
+pop.addEventListener('click', e => e.stopPropagation());
+
+['ai','mech','style'].forEach(c => {
+  $('#chip-' + c).addEventListener('click', () => {
+    document.body.classList.toggle('off-' + c);
+    hidePopover();
+    updateBar();
+  });
+});
+
+$('#spellbtn').addEventListener('click', () => {
+  state.spell = !state.spell;
+  lensEd.spellcheck = state.spell;
+  $('#spellbtn').classList.toggle('active', state.spell);
+  toast(state.spell ? 'Native spellcheck on (inside the edit box)' : 'Spellcheck off');
+});
+
+/* ================= copy out ================= */
+$('#copybtn').addEventListener('click', async () => {
+  const q = queueEls().length;
+  if(q > 0 && !state.copyArmed){
+    state.copyArmed = true;
+    setTimeout(() => state.copyArmed = false, 3500);
+    toast(q + (q === 1 ? ' sentence' : ' sentences') + ' unreviewed — click again to copy anyway');
+    return;
+  }
+  state.copyArmed = false;
+  await copyClean();
+});
+
+async function copyClean(){
+  const clone = doc.cloneNode(true);
+  clone.querySelectorAll('mark.tell').forEach(m => m.replaceWith(...m.childNodes));
+  clone.querySelectorAll('.s').forEach(s => {
+    s.removeAttribute('contenteditable');
+    s.replaceWith(...s.childNodes);
+  });
+  clone.normalize();
+  const html = clone.innerHTML;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  tmp.style.position = 'fixed'; tmp.style.left = '-9999px'; tmp.style.top = '0';
+  document.body.appendChild(tmp);
+  const text = tmp.innerText;
+  try{
+    await navigator.clipboard.write([ new ClipboardItem({
+      'text/html': new Blob([html], { type:'text/html' }),
+      'text/plain': new Blob([text], { type:'text/plain' })
+    })]);
+    toast('Copied — formatting intact');
+  }catch(err){
+    try{
+      const sel = getSelection();
+      sel.removeAllRanges();
+      const r = document.createRange();
+      r.selectNodeContents(tmp);
+      sel.addRange(r);
+      document.execCommand('copy');
+      sel.removeAllRanges();
+      toast('Copied — formatting intact');
+    }catch(e2){ toast('Copy failed — select the text and copy manually'); }
+  }
+  tmp.remove();
+}
+
+/* ================= load / landing ================= */
+function load(html){
+  const c = document.createElement('div');
+  c.innerHTML = html;
+  inlineStyleSheets(c);
+  sanitize(c);
+  c.querySelectorAll(SEG_SELECTOR).forEach(segmentBlock);
+  // dissolve any accidental nesting, then guarantee no text is left uneditable
+  c.querySelectorAll('.s .s').forEach(inner => inner.replaceWith(...inner.childNodes));
+  sweepOrphans(c);
+  doc.innerHTML = '';
+  doc.append(...c.childNodes);
+  initSentences();
+  applyTells(doc);
+  render();
+  $('#landing').hidden = true;
+  $('#editor').hidden = false;
+  $('#stats').hidden = false;
+  $('#toolbar').hidden = false;
+  const tells = doc.querySelectorAll('mark.tell').length;
+  toast(state.order.length + ' sentences · ' + tells + (tells === 1 ? ' flag' : ' flags') + ' — click any sentence to start, Enter walks you forward');
+}
+
+function esc(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function textToHtml(t){
+  return t.split(/\n{2,}/).map(p => '<p>' + p.split('\n').map(esc).join('<br>') + '</p>').join('');
+}
+
+function onPaste(e){
+  e.preventDefault();
+  const html = e.clipboardData.getData('text/html');
+  const txt = e.clipboardData.getData('text/plain');
+  if(!html && !txt.trim()) return;
+  load(html || textToHtml(txt));
+}
+
+const pastebox = $('#pastebox');
+pastebox.addEventListener('paste', onPaste);
+pastebox.addEventListener('beforeinput', e => e.preventDefault());
+document.addEventListener('paste', e => {
+  if($('#editor').hidden && e.target !== pastebox) onPaste(e);
+});
+
+$('#resetbtn').addEventListener('click', () => location.reload());
+
+/* ================= toast ================= */
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.remove('hide');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hide'), 2800);
+}
+
+/* ================= demo ================= */
+$('#demobtn').addEventListener('click', () => {
+  load(
+    '<h2>Why Your GTM Motion Needs a Rethink</h2>' +
+    '<p>In today’s fast-paced world, go-to-market teams are under more pressure than ever. It’s important to note that the old playbook — build a funnel, buy some some leads, hire more reps — no longer delivers the  results it once did. Companies that want to <span style="color:#c0392b">stay competitive</span> must delve into their data and leverage <strong style="background-color:#fff2a8">every touchpoint</strong> across the customer journey.</p>' +
+    '<p>This shift is not just a tactical adjustment but a fundamental transformation. A robust GTM motion is a testament to alignment between <a href="https://example.com">sales, marketing, and product</a>. When it comes to pipeline generation, seamless handoffs play a crucial role in conversion. However, most organizations still treat these functions as silos. Budgets are allocated by habit,not by evidence.</p>' +
+    '<h3>Three moves that matter</h3>' +
+    '<ul><li>Embark on a holistic audit of your funnel — arguably the fastest way to unlock the potential of your existing spend.</li>' +
+    '<li>Utilize intent data to streamline targeting, prioritization, and outreach.</li>' +
+    '<li>Foster a culture of experimentation. More often than not, the cutting-edge teams are simply the ones that test faster.</li></ul>' +
+    '<p>At the end of the day, <span style="font-family:monospace;font-size:15px">revenue is a system, not a department</span>. The companies that win will be the ones that treat it that way. This requires courage, patience, and a willingness to revolutionize how the whole organization thinks about growth.</p>'
+  );
+});
+</script>
+<style>
+body.office #landing{margin-top:5vh;padding:0 14px}
+body.office #landing h1{font-size:22px}
+body.office #editor{padding:10px 8px 30vh;max-width:100%}
+body.office #doc{padding:16px 14px;font-size:14px;line-height:1.65;border-radius:8px}
+body.office #topbar{flex-wrap:wrap;gap:8px;padding:8px 10px}
+body.office #stats{margin-left:0}
+body.office #lens{max-width:calc(100vw - 20px);min-width:0}
+body.office #pastebox{display:none}
+#loaddraft{font-size:16px;padding:12px 28px;border-radius:10px}
+</style>
+<script>
+(function(){
+  let tail = '';
+  let writeTimer = null;
+
+  function inOffice(){
+    return typeof Office !== 'undefined' && Office.context && Office.context.mailbox && Office.context.mailbox.item;
+  }
+
+  function exportClean(){
+    const clone = doc.cloneNode(true);
+    clone.querySelectorAll('mark.tell').forEach(m => m.replaceWith(...m.childNodes));
+    clone.querySelectorAll('.s').forEach(s => s.replaceWith(...s.childNodes));
+    clone.normalize();
+    return clone.innerHTML;
+  }
+
+  function writeBack(silent){
+    if(!inOffice()) return;
+    Office.context.mailbox.item.body.setAsync(exportClean() + tail, { coercionType: Office.CoercionType.Html }, res => {
+      if(res.status !== Office.AsyncResultStatus.Succeeded) toast('Write failed - use Copy clean as fallback');
+      else if(!silent) toast('Draft updated');
+    });
+  }
+
+  function scheduleWrite(){ clearTimeout(writeTimer); writeTimer = setTimeout(() => writeBack(true), 900); }
+
+  function loadDraft(){
+    Office.context.mailbox.item.body.getAsync(Office.CoercionType.Html, res => {
+      if(res.status !== Office.AsyncResultStatus.Succeeded){ toast('Could not read the draft'); return; }
+      const c = document.createElement('div');
+      c.innerHTML = res.value;
+      tail = '';
+      const hit = c.querySelector('#Signature,[id^="Signature"],#x_Signature,#divRplyFwdMsg,#appendonsend,blockquote');
+      if(hit){
+        let top = hit;
+        while(top.parentElement && top.parentElement !== c) top = top.parentElement;
+        const parts = [];
+        let n = top;
+        while(n){ parts.push(n.outerHTML !== undefined ? n.outerHTML : n.textContent); n = n.nextSibling; }
+        tail = parts.join('');
+        let rm = top;
+        while(rm){ const nx = rm.nextSibling; rm.remove(); rm = nx; }
+      }
+      if(!c.textContent.trim()){ toast('Draft is empty - write something first'); return; }
+      load(c.innerHTML);
+    });
+  }
+
+  function setupOffice(){
+    document.body.classList.add('office');
+    const h1 = document.querySelector('#landing h1');
+    if(h1) h1.textContent = 'Sweep this draft.';
+    const sub = document.querySelector('#landing p.sub');
+    if(sub) sub.textContent = 'Sweep reads your draft, walks you sentence by sentence, and writes fixes back. Your signature and the quoted thread are never touched.';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'loaddraft'; btn.className = 'primary'; btn.textContent = 'Load draft';
+    btn.addEventListener('click', loadDraft);
+    const landing = document.getElementById('landing');
+    landing.insertBefore(btn, landing.querySelector('.demo'));
+    const apply = document.createElement('button');
+    apply.type = 'button'; apply.className = 'primary'; apply.textContent = 'Apply to draft';
+    apply.addEventListener('click', () => writeBack(false));
+    document.getElementById('toolbar').insertBefore(apply, document.getElementById('copybtn'));
+    const _commit = commitLens;
+    commitLens = function(){ _commit(); scheduleWrite(); };
+    const _resolve = resolveTell;
+    resolveTell = function(a){ _resolve(a); scheduleWrite(); };
+    const _remove = removeSentence;
+    removeSentence = function(s){ _remove(s); scheduleWrite(); };
+  }
+
+  if(typeof Office !== 'undefined' && Office.onReady){
+    Office.onReady(() => { if(inOffice()) setupOffice(); });
+  }
+})();
+</script>
+</body>
+</html>
