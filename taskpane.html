@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MeRead for Outlook</title>
+<title>Meread for Outlook</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
 <style>
 :root{
@@ -116,7 +116,7 @@ body.off-style mark.tell[data-cat="style"]{background:transparent;border-color:t
 <body>
 
 <header id="topbar">
-  <div id="brand">MeRead<small>every sentence, on purpose</small></div>
+  <div id="brand">Meread<small>every sentence, on purpose</small></div>
   <div id="stats" hidden>
     <span class="chip" id="chip-mech" title="Mechanics — slips spellcheck misses. Click to toggle.">Mech 0</span>
     <span class="chip" id="chip-style" title="Style — passive voice, weakeners, wordiness. Click to toggle.">Style 0</span>
@@ -133,7 +133,7 @@ body.off-style mark.tell[data-cat="style"]{background:transparent;border-color:t
 <main>
   <section id="landing">
     <h1>Paste your AI copy. Walk every sentence.</h1>
-    <p class="sub">Formatting stays locked — you can only touch the words. MeRead tracks which sentences you've actually reviewed, flags what spellcheck misses (repeated words, missing spaces, passive sludge, AI tells), and re-queues sentences your edits broke. Click any sentence to edit it in a floating box; Enter saves and carries you to the next.</p>
+    <p class="sub">Formatting stays locked — you can only touch the words. Meread tracks which sentences you've actually reviewed, flags what spellcheck misses (repeated words, missing spaces, passive sludge, AI tells), and re-queues sentences your edits broke. Click any sentence to edit it in a floating box; Enter saves and carries you to the next.</p>
     <div id="pastebox" contenteditable="true" spellcheck="false">Click here, then paste (⌘V / Ctrl+V)</div>
     <div class="demo"><button id="demobtn" type="button">…or load demo copy</button></div>
     <div class="layers">Edits at the paragraph · sentence · phrase layers.<br>Fonts, sizes, colors, highlights, bold, links, lists and headings survive the round trip.</div>
@@ -965,9 +965,9 @@ body.office #pastebox{display:none}
   function setupOffice(){
     document.body.classList.add('office');
     const h1 = document.querySelector('#landing h1');
-    if(h1) h1.textContent = 'MeRead your draft.';
+    if(h1) h1.textContent = 'Meread your draft.';
     const sub = document.querySelector('#landing p.sub');
-    if(sub) sub.textContent = 'MeRead reads your draft, walks you sentence by sentence, and writes fixes back. Your signature and the quoted thread are never touched.';
+    if(sub) sub.textContent = 'Meread reads your draft, walks you sentence by sentence, and writes fixes back. Your signature and the quoted thread are never touched.';
     const btn = document.createElement('button');
     btn.type = 'button'; btn.id = 'loaddraft'; btn.className = 'primary'; btn.textContent = 'Load draft';
     btn.addEventListener('click', loadDraft);

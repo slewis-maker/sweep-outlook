@@ -7,7 +7,7 @@
   <Version>1.0.0.0</Version>
   <ProviderName>Steven Lewis</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="MeRead"/>
+  <DisplayName DefaultValue="Meread"/>
   <Description DefaultValue="Walk every sentence of your draft. Formatting stays locked; flags for mechanics, style, and AI tells."/>
   <IconUrl DefaultValue="https://slewis-maker.github.io/sweep-outlook/icon-64.png"/>
   <HighResolutionIconUrl DefaultValue="https://slewis-maker.github.io/sweep-outlook/icon-128.png"/>
@@ -76,8 +76,8 @@
         <bt:Url id="PaneUrl" DefaultValue="https://slewis-maker.github.io/sweep-outlook/taskpane.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="GroupLabel" DefaultValue="MeRead"/>
-        <bt:String id="BtnLabel" DefaultValue="MeRead"/>
+        <bt:String id="GroupLabel" DefaultValue="Meread"/>
+        <bt:String id="BtnLabel" DefaultValue="Meread"/>
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="BtnTip" DefaultValue="Walk your draft sentence by sentence. Formatting stays locked."/>

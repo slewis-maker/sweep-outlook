@@ -1,4 +1,4 @@
-# MeRead for Outlook — install guide
+# Meread for Outlook — install guide
 
 One task-pane add-in, one codebase, runs in Outlook on Mac, Windows, and the web.
 
@@ -6,15 +6,15 @@ One task-pane add-in, one codebase, runs in Outlook on Mac, Windows, and the web
 
 | File | Purpose |
 |---|---|
-| `taskpane.html` | The entire MeRead app (engine + Outlook integration, no dependencies) |
-| `manifest.xml` | Tells Outlook where MeRead lives and puts the button in the ribbon |
+| `taskpane.html` | The entire Meread app (engine + Outlook integration, no dependencies) |
+| `manifest.xml` | Tells Outlook where Meread lives and puts the button in the ribbon |
 | `icon-*.png` | Ribbon and store icons |
 | `README.md` | This file |
 
 ## Try it right now (no Outlook needed)
 
 Open `taskpane.html` in any browser. Outside Outlook it behaves as the standalone
-MeRead page (paste box + demo), so you can test the full editing experience today.
+Meread page (paste box + demo), so you can test the full editing experience today.
 
 ## Step 1 — Host the folder (once, ~10 minutes)
 
@@ -44,8 +44,8 @@ it appears in Outlook on Mac, Windows, and outlook.office.com simultaneously.
 ## Step 3 — Use it
 
 1. Compose or reply to a message
-2. Click **MeRead** in the ribbon/toolbar → the sidebar opens
-3. **Load draft** → MeRead reads the body, fences off your signature and the
+2. Click **Meread** in the ribbon/toolbar → the sidebar opens
+3. **Load draft** → Meread reads the body, fences off your signature and the
    quoted thread, and flags mechanics / style / AI tells
 4. Click any sentence to edit it; **Enter** saves & advances, **Shift+Enter**
    goes back, **Esc** cancels
@@ -57,9 +57,9 @@ The coverage bar tells you when every sentence has been reviewed. Send.
 
 A Microsoft 365 admin can deploy the same manifest to everyone:
 **Microsoft 365 admin center → Settings → Integrated apps → Upload custom app**.
-Every mailbox in the org then gets the MeRead button with no user action.
+Every mailbox in the org then gets the Meread button with no user action.
 
-## Updating MeRead
+## Updating Meread
 
 The add-in is served fresh from your host each time the pane opens. To ship a
 new version, just overwrite `taskpane.html` on the host — no reinstall, no
